@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 
 namespace ReferenceFixer
@@ -111,6 +112,86 @@ namespace ReferenceFixer
 
             Console.WriteLine("Note: After making these changes, verify that your solution still builds correctly.");
             Console.WriteLine("Package references will be transitively available through project references.");
+        }
+
+        public void PrintAnalysisWithFixes(ProjectAnalysis analysis, List<FixResult> fixResults)
+        {
+            Console.WriteLine("=== Project Reference Analysis with Fixes ===");
+            Console.WriteLine($"Root Project: {analysis.RootProject.Name}");
+            Console.WriteLine($"Total Projects: {analysis.AllProjects.Count}");
+            Console.WriteLine();
+
+            // Show project hierarchy
+            PrintProjectHierarchy(analysis);
+
+            // Show what was fixed
+            PrintFixResults(fixResults);
+
+            // Show any remaining issues
+            var failedFixes = fixResults.Where(r => !r.Success).ToList();
+            if (failedFixes.Any())
+            {
+                PrintFixErrors(failedFixes);
+            }
+
+            Console.WriteLine();
+            Console.WriteLine("=== Summary ===");
+            var successfulFixes = fixResults.Where(r => r.Success).ToList();
+            var totalRemovedPackages = successfulFixes.Sum(r => r.RemovedPackages.Count);
+
+            Console.WriteLine($"Projects fixed: {successfulFixes.Count}/{fixResults.Count}");
+            Console.WriteLine($"Total package references removed: {totalRemovedPackages}");
+
+            if (successfulFixes.Any())
+            {
+                Console.WriteLine();
+                Console.WriteLine("Backup files created:");
+                foreach (var result in successfulFixes)
+                {
+                    Console.WriteLine($"  {result.ProjectName}: {result.BackupPath}");
+                }
+                Console.WriteLine();
+                Console.WriteLine("Note: Backup files can be deleted once you've verified the changes work correctly.");
+                Console.WriteLine("Recommendation: Build and test your solution to ensure everything still works.");
+            }
+        }
+
+        private void PrintFixResults(List<FixResult> fixResults)
+        {
+            Console.WriteLine("=== Fix Results ===");
+
+            var successfulFixes = fixResults.Where(r => r.Success).ToList();
+
+            if (!successfulFixes.Any())
+            {
+                Console.WriteLine("No packages were successfully removed.");
+                return;
+            }
+
+            foreach (var result in successfulFixes.OrderBy(r => r.ProjectName))
+            {
+                Console.WriteLine($"Project: {result.ProjectName}");
+                Console.WriteLine($"  File: {result.ProjectPath}");
+                Console.WriteLine($"  Backup: {result.BackupPath}");
+                Console.WriteLine($"  Removed packages:");
+
+                foreach (var package in result.RemovedPackages.OrderBy(p => p.Name))
+                {
+                    Console.WriteLine($"    - {package.Name} (v{package.Version})");
+                }
+                Console.WriteLine();
+            }
+        }
+
+        private void PrintFixErrors(List<FixResult> failedFixes)
+        {
+            Console.WriteLine("=== Fix Errors ===");
+            foreach (var result in failedFixes.OrderBy(r => r.ProjectName))
+            {
+                Console.WriteLine($"Project: {result.ProjectName}");
+                Console.WriteLine($"  Error: {result.ErrorMessage}");
+                Console.WriteLine();
+            }
         }
     }
 }

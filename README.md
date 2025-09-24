@@ -10,14 +10,26 @@ This tool analyzes your project dependency graph and recommends which package re
 
 ## Usage
 
+### Analysis Mode (Default)
 ```bash
 dotnet run -- <path-to-csproj-file>
 ```
 
-### Example
+### Fix Mode (Automatically Remove Redundant References)
+```bash
+dotnet run -- <path-to-csproj-file> --fix
+```
 
+### Examples
+
+**Analysis only:**
 ```bash
 dotnet run -- MyProject/MyProject.csproj
+```
+
+**Automatic fix:**
+```bash
+dotnet run -- MyProject/MyProject.csproj --fix
 ```
 
 The tool will:
@@ -25,10 +37,12 @@ The tool will:
 2. Traverse all ProjectReference dependencies
 3. Analyze package references across the dependency tree
 4. Identify redundant package references
-5. Provide cleanup recommendations
+5. In analysis mode: Provide cleanup recommendations
+6. In fix mode: Automatically remove redundant references and create backups
 
 ## Sample Output
 
+### Analysis Mode Output
 ```
 === Project Reference Analysis ===
 Root Project: ProjectC
@@ -54,7 +68,49 @@ In project 'ProjectC':
   Remove these PackageReference entries:
     - <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
       (Available from: ProjectA)
+
+To automatically fix these issues, run with --fix parameter:
+  dotnet run -- "ProjectC.csproj" --fix
 ```
+
+### Fix Mode Output
+```
+=== Project Reference Analysis with Fixes ===
+Root Project: ProjectC
+Total Projects: 3
+
+=== Project Hierarchy ===
+[... same as above ...]
+
+=== Fix Results ===
+Project: ProjectC
+  File: C:\Path\To\ProjectC.csproj
+  Backup: C:\Path\To\ProjectC.backup_20240924_110823.csproj
+  Removed packages:
+    - AutoMapper (v11.0.1)
+    - Newtonsoft.Json (v13.0.3)
+    - Serilog (v2.10.0)
+
+=== Summary ===
+Projects fixed: 1/1
+Total package references removed: 3
+
+Backup files created:
+  ProjectC: C:\Path\To\ProjectC.backup_20240924_110823.csproj
+
+Note: Backup files can be deleted once you've verified the changes work correctly.
+Recommendation: Build and test your solution to ensure everything still works.
+```
+
+## Safety Features
+
+When using `--fix` mode, the tool includes several safety features:
+
+- **Automatic Backups**: Creates timestamped backup files before making any changes
+- **Atomic Operations**: If any error occurs, the original file is restored from backup
+- **Detailed Reporting**: Shows exactly what was changed in each file
+- **Build Verification**: Reminds you to test your solution after changes
+- **Graceful Error Handling**: Continues processing other projects even if one fails
 
 ## Building
 
