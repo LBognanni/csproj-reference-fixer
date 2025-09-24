@@ -12,11 +12,12 @@ namespace ReferenceFixer
         {
             if (args.Length == 0)
             {
-                Console.WriteLine("Usage: ReferenceFixer <path-to-csproj-file> [--fix] [--no-backup] [--auto-bump]");
+                Console.WriteLine("Usage: ReferenceFixer <path-to-csproj-file> [--fix] [--no-backup] [--auto-bump] [--verbose]");
                 Console.WriteLine("Analyzes project references and identifies redundant package references.");
                 Console.WriteLine("  --fix        Automatically remove redundant package references");
                 Console.WriteLine("  --no-backup  Skip creating backup files (use with --fix)");
                 Console.WriteLine("  --auto-bump  Update packages to highest version found across all projects (use with --fix)");
+                Console.WriteLine("  --verbose    Show detailed project hierarchy and package distribution");
                 return;
             }
 
@@ -24,6 +25,7 @@ namespace ReferenceFixer
             bool fixMode = args.Contains("--fix");
             bool noBackup = args.Contains("--no-backup");
             bool autoBump = args.Contains("--auto-bump");
+            bool verbose = args.Contains("--verbose");
 
             if (!File.Exists(csprojPath))
             {
@@ -50,7 +52,7 @@ namespace ReferenceFixer
                     var fixResults = fixer.FixRedundantReferences(analysis, !noBackup, autoBump);
 
                     var formatter = new ResultFormatter();
-                    formatter.PrintAnalysisWithFixes(analysis, fixResults);
+                    formatter.PrintAnalysisWithFixes(analysis, fixResults, verbose);
                 }
                 else if (noBackup && !fixMode)
                 {
@@ -59,7 +61,7 @@ namespace ReferenceFixer
                     Console.WriteLine();
 
                     var formatter = new ResultFormatter();
-                    formatter.PrintAnalysis(analysis);
+                    formatter.PrintAnalysis(analysis, verbose);
 
                     if (analysis.RedundantReferences.Any())
                     {
@@ -71,7 +73,7 @@ namespace ReferenceFixer
                 else
                 {
                     var formatter = new ResultFormatter();
-                    formatter.PrintAnalysis(analysis);
+                    formatter.PrintAnalysis(analysis, verbose);
 
                     if (analysis.RedundantReferences.Any())
                     {

@@ -49,9 +49,14 @@ dotnet run -- <path-to-csproj-file> --fix --no-backup
 dotnet run -- <path-to-csproj-file> --fix --auto-bump
 ```
 
+**Verbose output** (show detailed project hierarchy and package distribution):
+```bash
+dotnet run -- <path-to-csproj-file> --verbose
+```
+
 **All options combined**:
 ```bash
-dotnet run -- <path-to-csproj-file> --fix --no-backup --auto-bump
+dotnet run -- <path-to-csproj-file> --fix --no-backup --auto-bump --verbose
 ```
 
 ## Features
@@ -61,6 +66,7 @@ dotnet run -- <path-to-csproj-file> --fix --no-backup --auto-bump
 - **Redundancy Detection**: Identifies packages available transitively through project references
 - **Version Consolidation**: Updates packages to highest version found across all projects
 - **Safe Cleanup**: Removes only truly redundant references
+- **Flexible Output**: Minimal output by default, detailed output with --verbose flag
 
 ### Safety Features
 - **Automatic Backups**: Creates timestamped backup files before making changes
@@ -70,28 +76,71 @@ dotnet run -- <path-to-csproj-file> --fix --no-backup --auto-bump
 
 ## Sample Output
 
-### Analysis Mode
+### Analysis Mode (Default - Minimal)
+```
+Redundant package references found:
+  MyProject: Newtonsoft.Json v13.0.3 (available from BaseProject)
+
+Run with --fix to remove these redundant references:
+  dotnet run -- "MyProject.csproj" --fix
+```
+
+### Analysis Mode (Verbose)
 ```
 === Project Reference Analysis ===
 Root Project: MyProject
 Total Projects: 3
 
+=== Project Hierarchy ===
+Depth 0:
+  - MyProject (2 packages)
+Depth 1:
+  - BaseProject (1 packages)
+
+=== Package Distribution ===
+Package: Newtonsoft.Json
+  - BaseProject (v13.0.3) [Depth: 1]
+  - MyProject (v13.0.3) [Depth: 0]
+
 === Redundant References ===
 Project: MyProject
   Redundant Package: Newtonsoft.Json (13.0.3)
-  Available From: BaseProject (Depth: 2)
+  Available From: BaseProject (Depth: 1)
+  Reason: Package is available transitively through project reference
 
 === Cleanup Recommendations ===
 In project 'MyProject':
+  File: C:\Path\To\MyProject.csproj
   Remove these PackageReference entries:
     - <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+      (Available from: BaseProject)
 
 To automatically fix these issues, run with --fix parameter:
   dotnet run -- "MyProject.csproj" --fix
 ```
 
-### Fix Mode Results
+### Fix Mode Results (Default - Minimal)
 ```
+Changes made:
+  MyProject:
+    - Removed: Newtonsoft.Json v13.0.3
+    - Updated: Serilog v1.12.0 → v2.10.0
+
+Summary: 1 removed, 1 updated across 1 projects
+```
+
+### Fix Mode Results (Verbose)
+```
+=== Project Reference Analysis with Fixes ===
+Root Project: MyProject
+Total Projects: 3
+
+=== Project Hierarchy ===
+Depth 0:
+  - MyProject (1 packages)
+Depth 1:
+  - BaseProject (1 packages)
+
 === Fix Results ===
 Project: MyProject
   File: C:\Path\To\MyProject.csproj
@@ -105,6 +154,11 @@ Project: MyProject
 Projects fixed: 1/1
 Total package references removed: 1
 Total package versions bumped: 1
+
+Backup files created:
+  MyProject: C:\Path\To\MyProject.backup_20240924_110823.csproj
+
+Recommendation: Build and test your solution to ensure everything still works.
 ```
 
 ## Auto-Bump Feature

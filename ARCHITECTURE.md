@@ -108,18 +108,28 @@ Handles file modifications with safety features:
 
 Comprehensive output formatting with multiple display modes:
 
-#### Output Sections
+#### Output Modes
+- **Minimal Mode** (default): Shows only packages that need to be removed or updated
+- **Verbose Mode** (--verbose flag): Shows complete analysis including project hierarchy and package distribution
+
+#### Output Sections (Verbose Mode)
 - **Project Hierarchy**: Shows dependency tree with depth visualization
 - **Package Distribution**: Lists all packages and which projects reference them
 - **Redundant References**: Details why each reference is considered redundant
 - **Fix Results**: Shows what was actually changed during fix operations
 - **Summary Statistics**: Provides counts of changes made
 
+#### Output Sections (Minimal Mode)
+- **Redundant References**: Concise list of packages to be removed
+- **Fix Results**: Summary of changes made without detailed hierarchy
+- **Summary Statistics**: Essential counts and next steps
+
 #### Formatting Features
 - **Conditional Display**: Only shows relevant sections based on analysis results
 - **Backup Status**: Clearly indicates when backups were or weren't created
 - **Version Bump Visualization**: Uses "v1.0 → v2.0" format for clarity
 - **Actionable Suggestions**: Provides exact command lines for next steps
+- **Dynamic Verbosity**: Automatically switches between detailed and concise formats
 
 ### 6. **Program.cs**
 
@@ -127,6 +137,10 @@ Application entry point with comprehensive CLI handling:
 
 #### Parameter Processing
 - **Command Line Parsing**: Handles multiple parameters with validation
+  - `--fix`: Enable automatic fixing of redundant references
+  - `--no-backup`: Skip backup file creation (requires --fix)
+  - `--auto-bump`: Update packages to highest versions found (requires --fix)
+  - `--verbose`: Show detailed analysis output including project hierarchy
 - **Parameter Validation**: Warns about invalid combinations (e.g., --no-backup without --fix)
 - **Help System**: Provides comprehensive usage information
 
@@ -153,6 +167,15 @@ To support new output formats (JSON, XML, etc.):
 1. **Create New Formatter**: Implement new formatter class
 2. **Update Program.cs**: Add command line parameter for format selection
 3. **Maintain Interface**: Keep same analysis data structures for consistency
+
+### Modifying Output Verbosity
+
+The current verbose system can be extended:
+
+1. **Add New Verbosity Levels**: Extend beyond boolean verbose flag to support multiple levels
+2. **Update ResultFormatter**: Add new formatting methods for additional verbosity levels
+3. **Update Program.cs**: Parse verbosity level parameter and pass to formatters
+4. **Maintain Backward Compatibility**: Ensure --verbose continues to work as expected
 
 ### Adding New Safety Features
 

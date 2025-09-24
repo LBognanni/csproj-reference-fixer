@@ -6,24 +6,33 @@ namespace ReferenceFixer
 {
     public class ResultFormatter
     {
-        public void PrintAnalysis(ProjectAnalysis analysis)
+        public void PrintAnalysis(ProjectAnalysis analysis, bool verbose = true)
         {
-            Console.WriteLine("=== Project Reference Analysis ===");
-            Console.WriteLine($"Root Project: {analysis.RootProject.Name}");
-            Console.WriteLine($"Total Projects: {analysis.AllProjects.Count}");
-            Console.WriteLine();
+            if (verbose)
+            {
+                Console.WriteLine("=== Project Reference Analysis ===");
+                Console.WriteLine($"Root Project: {analysis.RootProject.Name}");
+                Console.WriteLine($"Total Projects: {analysis.AllProjects.Count}");
+                Console.WriteLine();
 
-            // Show project hierarchy
-            PrintProjectHierarchy(analysis);
+                // Show project hierarchy
+                PrintProjectHierarchy(analysis);
 
-            // Show package distribution
-            PrintPackageDistribution(analysis);
+                // Show package distribution
+                PrintPackageDistribution(analysis);
 
-            // Show redundant references
-            PrintRedundantReferences(analysis);
+                // Show redundant references
+                PrintRedundantReferences(analysis);
 
-            // Show cleanup recommendations
-            PrintCleanupRecommendations(analysis);
+                // Show cleanup recommendations
+                PrintCleanupRecommendations(analysis);
+            }
+            else
+            {
+                // Minimal mode - show only redundant references and actions needed
+                PrintMinimalRedundantReferences(analysis);
+                PrintMinimalCleanupRecommendations(analysis);
+            }
         }
 
         private void PrintProjectHierarchy(ProjectAnalysis analysis)
@@ -114,18 +123,26 @@ namespace ReferenceFixer
             Console.WriteLine("Package references will be transitively available through project references.");
         }
 
-        public void PrintAnalysisWithFixes(ProjectAnalysis analysis, List<FixResult> fixResults)
+        public void PrintAnalysisWithFixes(ProjectAnalysis analysis, List<FixResult> fixResults, bool verbose = true)
         {
-            Console.WriteLine("=== Project Reference Analysis with Fixes ===");
-            Console.WriteLine($"Root Project: {analysis.RootProject.Name}");
-            Console.WriteLine($"Total Projects: {analysis.AllProjects.Count}");
-            Console.WriteLine();
+            if (verbose)
+            {
+                Console.WriteLine("=== Project Reference Analysis with Fixes ===");
+                Console.WriteLine($"Root Project: {analysis.RootProject.Name}");
+                Console.WriteLine($"Total Projects: {analysis.AllProjects.Count}");
+                Console.WriteLine();
 
-            // Show project hierarchy
-            PrintProjectHierarchy(analysis);
+                // Show project hierarchy
+                PrintProjectHierarchy(analysis);
 
-            // Show what was fixed
-            PrintFixResults(fixResults);
+                // Show what was fixed
+                PrintFixResults(fixResults);
+            }
+            else
+            {
+                // Minimal mode - show only what was fixed
+                PrintMinimalFixResults(fixResults);
+            }
 
             // Show any remaining issues
             var failedFixes = fixResults.Where(r => !r.Success).ToList();
@@ -228,6 +245,95 @@ namespace ReferenceFixer
                 Console.WriteLine($"  Error: {result.ErrorMessage}");
                 Console.WriteLine();
             }
+        }
+
+        // Minimal output methods for non-verbose mode
+
+        private void PrintMinimalRedundantReferences(ProjectAnalysis analysis)
+        {
+            if (!analysis.RedundantReferences.Any())
+            {
+                Console.WriteLine("No redundant references found.");
+                return;
+            }
+
+            // Build version map to detect potential auto-bumps
+            Dictionary<string, string> highestVersions = new();
+            foreach (var kvp in analysis.PackageToProjects)
+            {
+                var versions = kvp.Value.SelectMany(p => p.PackageReferences)
+                    .Where(pr => pr.Name.Equals(kvp.Key, StringComparison.OrdinalIgnoreCase))
+                    .Select(pr => pr.Version)
+                    .ToList();
+
+                highestVersions[kvp.Key] = VersionHelper.GetHighestVersion(versions);
+            }
+
+            Console.WriteLine("Redundant package references found:");
+            foreach (var redundant in analysis.RedundantReferences.OrderBy(r => r.Project.Name).ThenBy(r => r.Package.Name))
+            {
+                var packageName = redundant.Package.Name;
+                var currentVersion = redundant.Package.Version;
+                var availableFrom = redundant.AvailableFrom.Name;
+
+                // Check if auto-bump would update this package
+                string versionInfo = $"v{currentVersion}";
+                if (highestVersions.ContainsKey(packageName) &&
+                    VersionHelper.IsHigherVersion(highestVersions[packageName], currentVersion))
+                {
+                    versionInfo = $"v{currentVersion} → v{highestVersions[packageName]}";
+                }
+
+                Console.WriteLine($"  {redundant.Project.Name}: {packageName} {versionInfo} (available from {availableFrom})");
+            }
+        }
+
+        private void PrintMinimalCleanupRecommendations(ProjectAnalysis analysis)
+        {
+            if (!analysis.RedundantReferences.Any())
+                return;
+
+            Console.WriteLine();
+            Console.WriteLine("Run with --fix to remove these redundant references:");
+            Console.WriteLine($"  dotnet run -- \"{analysis.RootProject.FilePath}\" --fix");
+        }
+
+        private void PrintMinimalFixResults(List<FixResult> fixResults)
+        {
+            var successfulFixes = fixResults.Where(r => r.Success).ToList();
+            var hasChanges = successfulFixes.Any(r => r.RemovedPackages.Any() || r.BumpedPackages.Any());
+
+            if (!hasChanges)
+            {
+                Console.WriteLine("No changes made.");
+                return;
+            }
+
+            Console.WriteLine("Changes made:");
+
+            foreach (var result in successfulFixes.OrderBy(r => r.ProjectName))
+            {
+                if (result.RemovedPackages.Any() || result.BumpedPackages.Any())
+                {
+                    Console.WriteLine($"  {result.ProjectName}:");
+
+                    foreach (var package in result.RemovedPackages.OrderBy(p => p.Name))
+                    {
+                        Console.WriteLine($"    - Removed: {package.Name} v{package.Version}");
+                    }
+
+                    foreach (var bump in result.BumpedPackages.OrderBy(b => b.OldPackage.Name))
+                    {
+                        Console.WriteLine($"    - Updated: {bump.OldPackage.Name} v{bump.OldPackage.Version} → v{bump.NewPackage.Version}");
+                    }
+                }
+            }
+
+            var totalRemovedPackages = successfulFixes.Sum(r => r.RemovedPackages.Count);
+            var totalBumpedPackages = successfulFixes.Sum(r => r.BumpedPackages.Count);
+
+            Console.WriteLine();
+            Console.WriteLine($"Summary: {totalRemovedPackages} removed, {totalBumpedPackages} updated across {successfulFixes.Count} projects");
         }
     }
 }
