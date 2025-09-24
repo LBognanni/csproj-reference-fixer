@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 
 namespace ReferenceFixer
 {
@@ -334,6 +335,147 @@ namespace ReferenceFixer
 
             Console.WriteLine();
             Console.WriteLine($"Summary: {totalRemovedPackages} removed, {totalBumpedPackages} updated across {successfulFixes.Count} projects");
+        }
+
+        // JSON output methods
+
+        public void PrintAnalysisAsJson(ProjectAnalysis analysis)
+        {
+            // Build version map to detect potential auto-bumps
+            Dictionary<string, string> highestVersions = new();
+            foreach (var kvp in analysis.PackageToProjects)
+            {
+                var versions = kvp.Value.SelectMany(p => p.PackageReferences)
+                    .Where(pr => pr.Name.Equals(kvp.Key, StringComparison.OrdinalIgnoreCase))
+                    .Select(pr => pr.Version)
+                    .ToList();
+
+                highestVersions[kvp.Key] = VersionHelper.GetHighestVersion(versions);
+            }
+
+            var jsonOutput = new
+            {
+                rootProject = new
+                {
+                    name = analysis.RootProject.Name,
+                    filePath = analysis.RootProject.FilePath
+                },
+                totalProjects = analysis.AllProjects.Count,
+                projects = analysis.AllProjects.OrderBy(p => p.Depth).ThenBy(p => p.Name).Select(p => new
+                {
+                    name = p.Name,
+                    filePath = p.FilePath,
+                    depth = p.Depth,
+                    packages = p.PackageReferences.Select(pr => new
+                    {
+                        name = pr.Name,
+                        version = pr.Version
+                    }).ToArray(),
+                    projectReferences = p.ProjectReferences.ToArray()
+                }).ToArray(),
+                redundantReferences = analysis.RedundantReferences.OrderBy(r => r.Project.Name).ThenBy(r => r.Package.Name).Select(r => new
+                {
+                    project = new
+                    {
+                        name = r.Project.Name,
+                        filePath = r.Project.FilePath
+                    },
+                    package = new
+                    {
+                        name = r.Package.Name,
+                        currentVersion = r.Package.Version,
+                        availableVersion = highestVersions.ContainsKey(r.Package.Name) &&
+                                         VersionHelper.IsHigherVersion(highestVersions[r.Package.Name], r.Package.Version)
+                                         ? highestVersions[r.Package.Name] : null
+                    },
+                    availableFrom = new
+                    {
+                        name = r.AvailableFrom.Name,
+                        filePath = r.AvailableFrom.FilePath,
+                        depth = r.AvailableFrom.Depth
+                    },
+                    reason = r.Reason
+                }).ToArray(),
+                packageDistribution = analysis.PackageToProjects.OrderBy(x => x.Key).Select(kvp => new
+                {
+                    packageName = kvp.Key,
+                    projects = kvp.Value.OrderBy(p => p.Depth).Select(p => new
+                    {
+                        name = p.Name,
+                        version = p.PackageReferences.First(pr => pr.Name.Equals(kvp.Key, StringComparison.OrdinalIgnoreCase)).Version,
+                        depth = p.Depth
+                    }).ToArray()
+                }).ToArray()
+            };
+
+            var options = new JsonSerializerOptions
+            {
+                WriteIndented = true,
+                PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+            };
+
+            string json = JsonSerializer.Serialize(jsonOutput, options);
+            Console.WriteLine(json);
+        }
+
+        public void PrintAnalysisWithFixesAsJson(ProjectAnalysis analysis, List<FixResult> fixResults)
+        {
+            var jsonOutput = new
+            {
+                rootProject = new
+                {
+                    name = analysis.RootProject.Name,
+                    filePath = analysis.RootProject.FilePath
+                },
+                totalProjects = analysis.AllProjects.Count,
+                projects = analysis.AllProjects.OrderBy(p => p.Depth).ThenBy(p => p.Name).Select(p => new
+                {
+                    name = p.Name,
+                    filePath = p.FilePath,
+                    depth = p.Depth,
+                    packages = p.PackageReferences.Select(pr => new
+                    {
+                        name = pr.Name,
+                        version = pr.Version
+                    }).ToArray()
+                }).ToArray(),
+                fixResults = fixResults.OrderBy(r => r.ProjectName).Select(r => new
+                {
+                    projectName = r.ProjectName,
+                    projectPath = r.ProjectPath,
+                    success = r.Success,
+                    errorMessage = r.ErrorMessage,
+                    backupPath = r.BackupPath,
+                    removedPackages = r.RemovedPackages.OrderBy(p => p.Name).Select(p => new
+                    {
+                        name = p.Name,
+                        version = p.Version
+                    }).ToArray(),
+                    bumpedPackages = r.BumpedPackages.OrderBy(b => b.OldPackage.Name).Select(b => new
+                    {
+                        name = b.OldPackage.Name,
+                        oldVersion = b.OldPackage.Version,
+                        newVersion = b.NewPackage.Version
+                    }).ToArray()
+                }).ToArray(),
+                summary = new
+                {
+                    totalProjectsFixed = fixResults.Count(r => r.Success),
+                    totalProjectsAttempted = fixResults.Count,
+                    totalPackagesRemoved = fixResults.Where(r => r.Success).Sum(r => r.RemovedPackages.Count),
+                    totalPackagesBumped = fixResults.Where(r => r.Success).Sum(r => r.BumpedPackages.Count),
+                    hasErrors = fixResults.Any(r => !r.Success)
+                }
+            };
+
+            var options = new JsonSerializerOptions
+            {
+                WriteIndented = true,
+                PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+            };
+
+            string json = JsonSerializer.Serialize(jsonOutput, options);
+            Console.WriteLine(json);
         }
     }
 }

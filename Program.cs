@@ -12,12 +12,13 @@ namespace ReferenceFixer
         {
             if (args.Length == 0)
             {
-                Console.WriteLine("Usage: ReferenceFixer <path-to-csproj-file> [--fix] [--no-backup] [--auto-bump] [--verbose]");
+                Console.WriteLine("Usage: ReferenceFixer <path-to-csproj-file> [--fix] [--no-backup] [--auto-bump] [--verbose] [--json]");
                 Console.WriteLine("Analyzes project references and identifies redundant package references.");
                 Console.WriteLine("  --fix        Automatically remove redundant package references");
                 Console.WriteLine("  --no-backup  Skip creating backup files (use with --fix)");
                 Console.WriteLine("  --auto-bump  Update packages to highest version found across all projects (use with --fix)");
                 Console.WriteLine("  --verbose    Show detailed project hierarchy and package distribution");
+                Console.WriteLine("  --json       Output results in JSON format (ignores --verbose)");
                 return;
             }
 
@@ -26,6 +27,7 @@ namespace ReferenceFixer
             bool noBackup = args.Contains("--no-backup");
             bool autoBump = args.Contains("--auto-bump");
             bool verbose = args.Contains("--verbose");
+            bool jsonOutput = args.Contains("--json");
 
             if (!File.Exists(csprojPath))
             {
@@ -36,7 +38,7 @@ namespace ReferenceFixer
             try
             {
                 // Validate parameters
-                if (autoBump && !fixMode)
+                if (autoBump && !fixMode && !jsonOutput)
                 {
                     Console.WriteLine("Warning: --auto-bump can only be used with --fix parameter.");
                     Console.WriteLine("Proceeding with analysis only.");
@@ -52,18 +54,35 @@ namespace ReferenceFixer
                     var fixResults = fixer.FixRedundantReferences(analysis, !noBackup, autoBump);
 
                     var formatter = new ResultFormatter();
-                    formatter.PrintAnalysisWithFixes(analysis, fixResults, verbose);
+                    if (jsonOutput)
+                    {
+                        formatter.PrintAnalysisWithFixesAsJson(analysis, fixResults);
+                    }
+                    else
+                    {
+                        formatter.PrintAnalysisWithFixes(analysis, fixResults, verbose);
+                    }
                 }
                 else if (noBackup && !fixMode)
                 {
-                    Console.WriteLine("Warning: --no-backup can only be used with --fix parameter.");
-                    Console.WriteLine("Proceeding with analysis only.");
-                    Console.WriteLine();
+                    if (!jsonOutput)
+                    {
+                        Console.WriteLine("Warning: --no-backup can only be used with --fix parameter.");
+                        Console.WriteLine("Proceeding with analysis only.");
+                        Console.WriteLine();
+                    }
 
                     var formatter = new ResultFormatter();
-                    formatter.PrintAnalysis(analysis, verbose);
+                    if (jsonOutput)
+                    {
+                        formatter.PrintAnalysisAsJson(analysis);
+                    }
+                    else
+                    {
+                        formatter.PrintAnalysis(analysis, verbose);
+                    }
 
-                    if (analysis.RedundantReferences.Any())
+                    if (analysis.RedundantReferences.Any() && !jsonOutput)
                     {
                         Console.WriteLine();
                         Console.WriteLine("To automatically fix these issues, run with --fix parameter:");
@@ -73,9 +92,16 @@ namespace ReferenceFixer
                 else
                 {
                     var formatter = new ResultFormatter();
-                    formatter.PrintAnalysis(analysis, verbose);
+                    if (jsonOutput)
+                    {
+                        formatter.PrintAnalysisAsJson(analysis);
+                    }
+                    else
+                    {
+                        formatter.PrintAnalysis(analysis, verbose);
+                    }
 
-                    if (analysis.RedundantReferences.Any())
+                    if (analysis.RedundantReferences.Any() && !jsonOutput)
                     {
                         Console.WriteLine();
                         Console.WriteLine("To automatically fix these issues, run with --fix parameter:");
