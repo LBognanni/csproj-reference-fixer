@@ -20,6 +20,11 @@ dotnet run -- <path-to-csproj-file>
 dotnet run -- <path-to-csproj-file> --fix
 ```
 
+### Fix Mode without Backups
+```bash
+dotnet run -- <path-to-csproj-file> --fix --no-backup
+```
+
 ### Examples
 
 **Analysis only:**
@@ -27,9 +32,14 @@ dotnet run -- <path-to-csproj-file> --fix
 dotnet run -- MyProject/MyProject.csproj
 ```
 
-**Automatic fix:**
+**Automatic fix with backups:**
 ```bash
 dotnet run -- MyProject/MyProject.csproj --fix
+```
+
+**Automatic fix without backups:**
+```bash
+dotnet run -- MyProject/MyProject.csproj --fix --no-backup
 ```
 
 The tool will:
@@ -106,11 +116,13 @@ Recommendation: Build and test your solution to ensure everything still works.
 
 When using `--fix` mode, the tool includes several safety features:
 
-- **Automatic Backups**: Creates timestamped backup files before making any changes
-- **Atomic Operations**: If any error occurs, the original file is restored from backup
+- **Automatic Backups**: Creates timestamped backup files before making any changes (unless `--no-backup` is used)
+- **No-Backup Option**: Use `--no-backup` with `--fix` to skip backup creation for faster operation when you're confident
+- **Atomic Operations**: If any error occurs, the original file is restored from backup (when backups are enabled)
 - **Detailed Reporting**: Shows exactly what was changed in each file
 - **Build Verification**: Reminds you to test your solution after changes
 - **Graceful Error Handling**: Continues processing other projects even if one fails
+- **Parameter Validation**: Warns if `--no-backup` is used without `--fix`
 
 ## Building
 

@@ -12,14 +12,16 @@ namespace ReferenceFixer
         {
             if (args.Length == 0)
             {
-                Console.WriteLine("Usage: ReferenceFixer <path-to-csproj-file> [--fix]");
+                Console.WriteLine("Usage: ReferenceFixer <path-to-csproj-file> [--fix] [--no-backup]");
                 Console.WriteLine("Analyzes project references and identifies redundant package references.");
-                Console.WriteLine("  --fix    Automatically remove redundant package references");
+                Console.WriteLine("  --fix        Automatically remove redundant package references");
+                Console.WriteLine("  --no-backup  Skip creating backup files (use with --fix)");
                 return;
             }
 
             string csprojPath = args[0];
             bool fixMode = args.Contains("--fix");
+            bool noBackup = args.Contains("--no-backup");
 
             if (!File.Exists(csprojPath))
             {
@@ -34,11 +36,33 @@ namespace ReferenceFixer
 
                 if (fixMode && analysis.RedundantReferences.Any())
                 {
+                    if (noBackup && !fixMode)
+                    {
+                        Console.WriteLine("Warning: --no-backup can only be used with --fix parameter.");
+                        Console.WriteLine("Ignoring --no-backup and proceeding with analysis only.");
+                    }
+
                     var fixer = new ProjectFixer();
-                    var fixResults = fixer.FixRedundantReferences(analysis);
+                    var fixResults = fixer.FixRedundantReferences(analysis, !noBackup);
 
                     var formatter = new ResultFormatter();
                     formatter.PrintAnalysisWithFixes(analysis, fixResults);
+                }
+                else if (noBackup && !fixMode)
+                {
+                    Console.WriteLine("Warning: --no-backup can only be used with --fix parameter.");
+                    Console.WriteLine("Proceeding with analysis only.");
+                    Console.WriteLine();
+
+                    var formatter = new ResultFormatter();
+                    formatter.PrintAnalysis(analysis);
+
+                    if (analysis.RedundantReferences.Any())
+                    {
+                        Console.WriteLine();
+                        Console.WriteLine("To automatically fix these issues, run with --fix parameter:");
+                        Console.WriteLine($"  dotnet run -- \"{csprojPath}\" --fix");
+                    }
                 }
                 else
                 {

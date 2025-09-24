@@ -144,14 +144,25 @@ namespace ReferenceFixer
 
             if (successfulFixes.Any())
             {
-                Console.WriteLine();
-                Console.WriteLine("Backup files created:");
-                foreach (var result in successfulFixes)
+                var fixesWithBackups = successfulFixes.Where(r => !string.IsNullOrEmpty(r.BackupPath)).ToList();
+
+                if (fixesWithBackups.Any())
                 {
-                    Console.WriteLine($"  {result.ProjectName}: {result.BackupPath}");
+                    Console.WriteLine();
+                    Console.WriteLine("Backup files created:");
+                    foreach (var result in fixesWithBackups)
+                    {
+                        Console.WriteLine($"  {result.ProjectName}: {result.BackupPath}");
+                    }
+                    Console.WriteLine();
+                    Console.WriteLine("Note: Backup files can be deleted once you've verified the changes work correctly.");
                 }
-                Console.WriteLine();
-                Console.WriteLine("Note: Backup files can be deleted once you've verified the changes work correctly.");
+                else
+                {
+                    Console.WriteLine();
+                    Console.WriteLine("No backup files were created (--no-backup was used).");
+                }
+
                 Console.WriteLine("Recommendation: Build and test your solution to ensure everything still works.");
             }
         }
@@ -172,7 +183,14 @@ namespace ReferenceFixer
             {
                 Console.WriteLine($"Project: {result.ProjectName}");
                 Console.WriteLine($"  File: {result.ProjectPath}");
-                Console.WriteLine($"  Backup: {result.BackupPath}");
+                if (!string.IsNullOrEmpty(result.BackupPath))
+                {
+                    Console.WriteLine($"  Backup: {result.BackupPath}");
+                }
+                else
+                {
+                    Console.WriteLine($"  Backup: No backup created (--no-backup)");
+                }
                 Console.WriteLine($"  Removed packages:");
 
                 foreach (var package in result.RemovedPackages.OrderBy(p => p.Name))

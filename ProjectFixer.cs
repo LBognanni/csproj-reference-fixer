@@ -18,7 +18,7 @@ namespace ReferenceFixer
 
     public class ProjectFixer
     {
-        public List<FixResult> FixRedundantReferences(ProjectAnalysis analysis)
+        public List<FixResult> FixRedundantReferences(ProjectAnalysis analysis, bool createBackup = true)
         {
             var results = new List<FixResult>();
 
@@ -32,14 +32,14 @@ namespace ReferenceFixer
                 var project = projectGroup.First().Project;
                 var redundantPackages = projectGroup.Select(r => r.Package).ToList();
 
-                var result = FixProject(project, redundantPackages);
+                var result = FixProject(project, redundantPackages, createBackup);
                 results.Add(result);
             }
 
             return results;
         }
 
-        private FixResult FixProject(ProjectInfo project, List<PackageReference> redundantPackages)
+        private FixResult FixProject(ProjectInfo project, List<PackageReference> redundantPackages, bool createBackup = true)
         {
             var result = new FixResult
             {
@@ -49,8 +49,11 @@ namespace ReferenceFixer
 
             try
             {
-                // Create backup
-                result.BackupPath = CreateBackup(project.FilePath);
+                // Create backup if requested
+                if (createBackup)
+                {
+                    result.BackupPath = CreateBackup(project.FilePath);
+                }
 
                 // Load and modify the project file
                 var doc = XDocument.Load(project.FilePath);
