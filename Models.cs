@@ -8,6 +8,7 @@ namespace ReferenceFixer
     {
         public string Name { get; set; } = string.Empty;
         public string Version { get; set; } = string.Empty;
+        public bool HasPrivateAssets { get; set; } = false;
 
         public override string ToString() => $"{Name} ({Version})";
 

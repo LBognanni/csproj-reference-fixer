@@ -63,6 +63,12 @@ namespace ReferenceFixer
 
                 foreach (var package in project.PackageReferences)
                 {
+                    // Skip packages with PrivateAssets - these should not be considered redundant
+                    if (package.HasPrivateAssets)
+                    {
+                        continue;
+                    }
+
                     // Check if any referenced project already has this package
                     var projectsWithPackage = referencedProjects
                         .Where(rp => rp.PackageReferences.Any(pr =>

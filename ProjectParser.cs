@@ -30,10 +30,14 @@ namespace ReferenceFixer
 
                 if (!string.IsNullOrEmpty(include))
                 {
+                    // Check for PrivateAssets attribute or element
+                    bool hasPrivateAssets = HasPrivateAssets(packageRef);
+
                     projectInfo.PackageReferences.Add(new PackageReference
                     {
                         Name = include,
-                        Version = version
+                        Version = version,
+                        HasPrivateAssets = hasPrivateAssets
                     });
                 }
             }
@@ -90,6 +94,25 @@ namespace ReferenceFixer
             {
                 Console.WriteLine($"Warning: Could not parse project {projectPath}: {ex.Message}");
             }
+        }
+
+        private bool HasPrivateAssets(XElement packageRef)
+        {
+            // Check for PrivateAssets attribute
+            var privateAssetsAttr = packageRef.Attribute("PrivateAssets");
+            if (privateAssetsAttr != null)
+            {
+                return true;
+            }
+
+            // Check for PrivateAssets child element
+            var privateAssetsElement = packageRef.Element("PrivateAssets");
+            if (privateAssetsElement != null)
+            {
+                return true;
+            }
+
+            return false;
         }
     }
 }
