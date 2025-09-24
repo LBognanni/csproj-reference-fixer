@@ -129,3 +129,7 @@ MigrationBackup/
 
 # ReferenceFixer backup files
 *.backup_*
+
+# Test projects (avoid accidental modifications)
+TestProjects/ProjectB.csproj
+TestProjects/ProjectC.csproj
