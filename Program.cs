@@ -12,16 +12,18 @@ namespace ReferenceFixer
         {
             if (args.Length == 0)
             {
-                Console.WriteLine("Usage: ReferenceFixer <path-to-csproj-file> [--fix] [--no-backup]");
+                Console.WriteLine("Usage: ReferenceFixer <path-to-csproj-file> [--fix] [--no-backup] [--auto-bump]");
                 Console.WriteLine("Analyzes project references and identifies redundant package references.");
                 Console.WriteLine("  --fix        Automatically remove redundant package references");
                 Console.WriteLine("  --no-backup  Skip creating backup files (use with --fix)");
+                Console.WriteLine("  --auto-bump  Update packages to highest version found across all projects (use with --fix)");
                 return;
             }
 
             string csprojPath = args[0];
             bool fixMode = args.Contains("--fix");
             bool noBackup = args.Contains("--no-backup");
+            bool autoBump = args.Contains("--auto-bump");
 
             if (!File.Exists(csprojPath))
             {
@@ -31,19 +33,21 @@ namespace ReferenceFixer
 
             try
             {
+                // Validate parameters
+                if (autoBump && !fixMode)
+                {
+                    Console.WriteLine("Warning: --auto-bump can only be used with --fix parameter.");
+                    Console.WriteLine("Proceeding with analysis only.");
+                    Console.WriteLine();
+                }
+
                 var analyzer = new ProjectAnalyzer();
                 var analysis = analyzer.AnalyzeProject(csprojPath);
 
-                if (fixMode && analysis.RedundantReferences.Any())
+                if (fixMode)
                 {
-                    if (noBackup && !fixMode)
-                    {
-                        Console.WriteLine("Warning: --no-backup can only be used with --fix parameter.");
-                        Console.WriteLine("Ignoring --no-backup and proceeding with analysis only.");
-                    }
-
                     var fixer = new ProjectFixer();
-                    var fixResults = fixer.FixRedundantReferences(analysis, !noBackup);
+                    var fixResults = fixer.FixRedundantReferences(analysis, !noBackup, autoBump);
 
                     var formatter = new ResultFormatter();
                     formatter.PrintAnalysisWithFixes(analysis, fixResults);
@@ -74,6 +78,8 @@ namespace ReferenceFixer
                         Console.WriteLine();
                         Console.WriteLine("To automatically fix these issues, run with --fix parameter:");
                         Console.WriteLine($"  dotnet run -- \"{csprojPath}\" --fix");
+                        Console.WriteLine("To also update packages to highest versions, add --auto-bump:");
+                        Console.WriteLine($"  dotnet run -- \"{csprojPath}\" --fix --auto-bump");
                     }
                 }
             }

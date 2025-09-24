@@ -138,9 +138,14 @@ namespace ReferenceFixer
             Console.WriteLine("=== Summary ===");
             var successfulFixes = fixResults.Where(r => r.Success).ToList();
             var totalRemovedPackages = successfulFixes.Sum(r => r.RemovedPackages.Count);
+            var totalBumpedPackages = successfulFixes.Sum(r => r.BumpedPackages.Count);
 
             Console.WriteLine($"Projects fixed: {successfulFixes.Count}/{fixResults.Count}");
             Console.WriteLine($"Total package references removed: {totalRemovedPackages}");
+            if (totalBumpedPackages > 0)
+            {
+                Console.WriteLine($"Total package versions bumped: {totalBumpedPackages}");
+            }
 
             if (successfulFixes.Any())
             {
@@ -173,9 +178,11 @@ namespace ReferenceFixer
 
             var successfulFixes = fixResults.Where(r => r.Success).ToList();
 
-            if (!successfulFixes.Any())
+            var hasChanges = successfulFixes.Any(r => r.RemovedPackages.Any() || r.BumpedPackages.Any());
+
+            if (!hasChanges)
             {
-                Console.WriteLine("No packages were successfully removed.");
+                Console.WriteLine("No packages were successfully modified.");
                 return;
             }
 
@@ -191,11 +198,22 @@ namespace ReferenceFixer
                 {
                     Console.WriteLine($"  Backup: No backup created (--no-backup)");
                 }
-                Console.WriteLine($"  Removed packages:");
-
-                foreach (var package in result.RemovedPackages.OrderBy(p => p.Name))
+                if (result.RemovedPackages.Any())
                 {
-                    Console.WriteLine($"    - {package.Name} (v{package.Version})");
+                    Console.WriteLine($"  Removed packages:");
+                    foreach (var package in result.RemovedPackages.OrderBy(p => p.Name))
+                    {
+                        Console.WriteLine($"    - {package.Name} (v{package.Version})");
+                    }
+                }
+
+                if (result.BumpedPackages.Any())
+                {
+                    Console.WriteLine($"  Version bumps:");
+                    foreach (var bump in result.BumpedPackages.OrderBy(b => b.OldPackage.Name))
+                    {
+                        Console.WriteLine($"    - {bump.OldPackage.Name}: v{bump.OldPackage.Version} → v{bump.NewPackage.Version}");
+                    }
                 }
                 Console.WriteLine();
             }

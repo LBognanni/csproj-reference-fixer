@@ -25,6 +25,11 @@ dotnet run -- <path-to-csproj-file> --fix
 dotnet run -- <path-to-csproj-file> --fix --no-backup
 ```
 
+### Fix Mode with Auto-Bump (Version Consolidation)
+```bash
+dotnet run -- <path-to-csproj-file> --fix --auto-bump
+```
+
 ### Examples
 
 **Analysis only:**
@@ -42,13 +47,24 @@ dotnet run -- MyProject/MyProject.csproj --fix
 dotnet run -- MyProject/MyProject.csproj --fix --no-backup
 ```
 
+**Automatic fix with version consolidation:**
+```bash
+dotnet run -- MyProject/MyProject.csproj --fix --auto-bump
+```
+
+**All options combined:**
+```bash
+dotnet run -- MyProject/MyProject.csproj --fix --no-backup --auto-bump
+```
+
 The tool will:
 1. Parse the specified .csproj file
 2. Traverse all ProjectReference dependencies
 3. Analyze package references across the dependency tree
-4. Identify redundant package references
+4. Identify redundant package references and version inconsistencies
 5. In analysis mode: Provide cleanup recommendations
 6. In fix mode: Automatically remove redundant references and create backups
+7. With --auto-bump: Update packages to the highest version found across all projects
 
 ## Sample Output
 
@@ -112,17 +128,70 @@ Note: Backup files can be deleted once you've verified the changes work correctl
 Recommendation: Build and test your solution to ensure everything still works.
 ```
 
+### Fix Mode with Auto-Bump Output
+```
+=== Project Reference Analysis with Fixes ===
+Root Project: ProjectC
+Total Projects: 3
+
+=== Project Hierarchy ===
+[... same as above ...]
+
+=== Fix Results ===
+Project: ProjectA
+  File: C:\Path\To\ProjectA.csproj
+  Backup: C:\Path\To\ProjectA.backup_20240924_110823.csproj
+  Version bumps:
+    - Serilog: v1.12.0 → v2.10.0
+
+Project: ProjectC
+  File: C:\Path\To\ProjectC.csproj
+  Backup: C:\Path\To\ProjectC.backup_20240924_110823.csproj
+  Removed packages:
+    - AutoMapper (v11.0.1)
+    - Newtonsoft.Json (v13.0.3)
+    - Serilog (v2.10.0)
+
+=== Summary ===
+Projects fixed: 2/2
+Total package references removed: 3
+Total package versions bumped: 1
+
+Backup files created:
+  ProjectA: C:\Path\To\ProjectA.backup_20240924_110823.csproj
+  ProjectC: C:\Path\To\ProjectC.backup_20240924_110823.csproj
+
+Note: Backup files can be deleted once you've verified the changes work correctly.
+Recommendation: Build and test your solution to ensure everything still works.
+```
+
+## Auto-Bump Feature
+
+The `--auto-bump` parameter enables version consolidation across your project dependency tree:
+
+- **Identifies Version Inconsistencies**: Finds packages that exist in multiple versions across different projects
+- **Consolidates to Highest Version**: Updates all instances of a package to the highest version found
+- **Maintains Compatibility**: Only bumps versions within the same major version range for safety
+- **Works with Redundancy Removal**: Can be combined with regular cleanup for comprehensive optimization
+
+This feature is especially useful for:
+- Large solutions with many projects
+- Ensuring consistent package versions across your codebase
+- Reducing potential version conflicts
+- Simplifying dependency management
+
 ## Safety Features
 
 When using `--fix` mode, the tool includes several safety features:
 
 - **Automatic Backups**: Creates timestamped backup files before making any changes (unless `--no-backup` is used)
 - **No-Backup Option**: Use `--no-backup` with `--fix` to skip backup creation for faster operation when you're confident
+- **Auto-Bump Safety**: Use `--auto-bump` with `--fix` to consolidate package versions to highest found across all projects
 - **Atomic Operations**: If any error occurs, the original file is restored from backup (when backups are enabled)
-- **Detailed Reporting**: Shows exactly what was changed in each file
+- **Detailed Reporting**: Shows exactly what was changed in each file, including version bumps
 - **Build Verification**: Reminds you to test your solution after changes
 - **Graceful Error Handling**: Continues processing other projects even if one fails
-- **Parameter Validation**: Warns if `--no-backup` is used without `--fix`
+- **Parameter Validation**: Warns if `--no-backup` or `--auto-bump` are used without `--fix`
 
 ## Building
 
