@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Xml;
 using System.Xml.Linq;
 
 namespace ReferenceFixer
@@ -92,8 +93,18 @@ namespace ReferenceFixer
                 // Clean up empty ItemGroup elements
                 CleanupEmptyItemGroups(doc);
 
-                // Save the modified project file
-                doc.Save(project.FilePath);
+                // Save the modified project file without XML declaration
+                var settings = new XmlWriterSettings
+                {
+                    OmitXmlDeclaration = true,
+                    Indent = true,
+                    IndentChars = "  "
+                };
+
+                using (var writer = XmlWriter.Create(project.FilePath, settings))
+                {
+                    doc.Save(writer);
+                }
 
                 result.RemovedPackages = removedPackages;
                 result.Success = true;
